@@ -4,6 +4,7 @@ class UserProfile {
     required this.id,
     required this.username,
     required this.roleLabel,
+    this.roleName = '',
     required this.level,
     required this.ratio,
     required this.uploaded,
@@ -20,6 +21,7 @@ class UserProfile {
       id: (j['id'] as num?)?.toInt() ?? 0,
       username: (j['username'] ?? '').toString(),
       roleLabel: role is Map ? (role['label'] ?? '').toString() : '',
+      roleName: role is Map ? (role['name'] ?? '').toString() : '',
       level: (j['level'] as num?)?.toInt() ?? 0,
       ratio: (j['ratio'] as num?)?.toDouble(),
       uploaded: (j['uploaded'] as num?)?.toInt() ?? 0,
@@ -34,6 +36,7 @@ class UserProfile {
   final int id;
   final String username;
   final String roleLabel;
+  final String roleName;
   final int level;
   final double? ratio;
   final int uploaded;
@@ -42,6 +45,11 @@ class UserProfile {
   final bool restricted;
   final bool readOnly;
   final bool staff;
+
+  /// Administrateurs du site (pas les modérateurs) : eux seuls reçoivent
+  /// l'alerte « site hors ligne ».
+  static const adminRoles = {'administrator', 'head_administrator', 'owner'};
+  bool get admin => adminRoles.contains(roleName);
 }
 
 class ChatChannel {

@@ -9,6 +9,8 @@ import '../update/update_dialog.dart';
 import '../widgets/adaptive.dart';
 
 import '../notifications/notification_checker.dart';
+import '../notifications/notification_prefs.dart';
+import '../notifications/site_status_checker.dart';
 import 'chat_screen.dart';
 import 'forum_screen.dart';
 import 'home_screen.dart';
@@ -87,6 +89,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   /// À chaque retour dans l'application : alertes en attente et pastilles.
   Future<void> _refreshBadges() async {
+    unawaited(_watchSite());
     try {
       final data = await NotificationChecker.check();
       if (!mounted || data == null) return;
@@ -97,6 +100,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       });
     } catch (_) {
       // Hors ligne : les pastilles attendront.
+    }
+  }
+
+  /// Administrateurs : alerte si le tracker ne joint plus le site.
+  Future<void> _watchSite() async {
+    try {
+      final admin = context.read<SessionState>().user?.admin ?? false;
+      await (await NotificationPrefs.load()).setSiteAdmin(admin);
+      await SiteStatusChecker.check();
+    } catch (_) {
+      // Sans incidence : le passage suivant réessaiera.
     }
   }
 

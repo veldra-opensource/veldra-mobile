@@ -10,6 +10,7 @@ import 'package:workmanager/workmanager.dart';
 import '../api/api_client.dart';
 import '../navigation/site_links.dart';
 import 'notification_prefs.dart';
+import 'site_status_checker.dart';
 
 const _task = 'veldra-notifications';
 const _tokenKey = 'veldra_session';
@@ -26,6 +27,8 @@ void notificationDispatcher() {
     } catch (_) {
       // Une vérification ratée n'est pas grave : la suivante rattrapera.
     }
+    // À part : c'est justement quand le site ne répond plus qu'elle compte.
+    await SiteStatusChecker.check();
     return true;
   });
 }
@@ -149,15 +152,31 @@ class NotificationChecker {
     await Workmanager().cancelByUniqueName(_task);
   }
 
+  /// Affiche une alerte venue d'ailleurs que du site (le tracker).
+  static Future<void> notify(int id, String title, String body, String channel, {String? link}) async {
+    await _init();
+    await _show(id, title, body, channel, link: link);
+  }
+
   /// Une notification de démonstration, depuis les réglages.
   static Future<void> test() async {
     await _init();
     await _show(0, 'Veldra', 'Les notifications fonctionnent.', 'compte');
   }
 
+  static Future<Map<String, dynamic>?>? _running;
+
   /// Interroge le site et affiche ce qui est nouveau ; renvoie la réponse
   /// (pour les pastilles de l'application), ou null sans session.
-  static Future<Map<String, dynamic>?> check({String? token}) async {
+  ///
+  /// Deux appels rapprochés (retour dans l'application, minuteur, démarrage)
+  /// partagent la même vérification : lancées en parallèle, elles liraient
+  /// les mêmes repères et afficheraient deux fois les mêmes alertes.
+  static Future<Map<String, dynamic>?> check({String? token}) {
+    return _running ??= _check(token).whenComplete(() => _running = null);
+  }
+
+  static Future<Map<String, dynamic>?> _check(String? token) async {
     final prefs = await NotificationPrefs.load();
     token ??= await const FlutterSecureStorage().read(key: _tokenKey);
     if (token == null) return null;
@@ -173,16 +192,33 @@ class NotificationChecker {
       },
     );
 
+    // Une autre vérification (l'arrière-plan d'Android) a pu passer pendant
+    // la requête : on relit ses repères avant de décider quoi afficher.
+    await prefs.reload();
+
     // Désactivées : on garde les repères à jour sans rien afficher.
     final show = prefs.enabled;
     await _init();
     var id = DateTime.now().millisecondsSinceEpoch.remainder(100000) * 10;
 
+    // Chaque alerte a une clé ; une clé déjà affichée ne l'est plus jamais.
+    final shown = prefs.shown.toSet();
+    final fresh = <String>[];
+    bool once(String key) {
+      if (!shown.add(key)) return false;
+      fresh.add(key);
+      return true;
+    }
+
     if (!first && show) {
       for (final n in (data['notifications'] as List? ?? const [])) {
         final m = Map<String, dynamic>.from(n as Map);
         final category = NotificationPrefs.categoryOf((m['type'] ?? '').toString());
-        if (prefs.isOn(category)) await _show(id++, 'Veldra', (m['title'] ?? '').toString(), category, link: m['url']?.toString());
+        // Une notification regroupée (« 3 réponses… ») revient avec une
+        // nouvelle date : c'est une nouvelle alerte, pas un doublon.
+        if (prefs.isOn(category) && once('n:${m['id']}:${m['created_at']}')) {
+          await _show(id++, 'Veldra', (m['title'] ?? '').toString(), category, link: m['url']?.toString());
+        }
       }
     }
 
@@ -195,7 +231,7 @@ class NotificationChecker {
       final key = '${m['id']}';
       final at = (m['last_message_at'] ?? '').toString();
       now[key] = at;
-      if (!first && show && seen[key] != at && prefs.isOn('messages')) {
+      if (!first && show && seen[key] != at && prefs.isOn('messages') && once('c:$key:$at')) {
         final who = (m['partners'] ?? '').toString();
         await _show(id++, who.isEmpty ? 'Nouveau message' : who, (m['preview'] ?? '').toString(), 'messages', link: '/messages/$key');
       }
@@ -244,6 +280,7 @@ class NotificationChecker {
       }
     }
 
+    await prefs.addShown(fresh);
     await prefs.setSince((data['server_time'] ?? '').toString());
     await prefs.setForumAfter((data['latest_post_id'] as num?)?.toInt() ?? prefs.forumAfter);
     return data;
@@ -260,6 +297,7 @@ class NotificationChecker {
     'staff': ('Modération', Importance.high),
     'staff_torrents': ('Modération', Importance.high),
     'staff_reports': ('Modération', Importance.high),
+    'staff_site': ('État du site', Importance.max),
   };
 
   static Future<void> _show(int id, String title, String body, String channel, {String? link}) async {

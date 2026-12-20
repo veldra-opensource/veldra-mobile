@@ -10,6 +10,10 @@ class AppConfig {
 
   static const String apiPrefix = '/api/mobile/v1';
 
+  /// Tracker, qui surveille le site depuis une autre machine : il peut dire
+  /// que le site est tombé quand le site lui-même ne répond plus.
+  static const String trackerUrl = String.fromEnvironment('VELDRA_TRACKER_URL', defaultValue: 'https://tracker.veldra.cc');
+
   /// Dépôt public dont les versions (Releases) servent aux mises à jour.
   static const String updateRepository = 'Veldra-opensource/veldra-mobile';
 

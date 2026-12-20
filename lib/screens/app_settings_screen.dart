@@ -187,6 +187,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> with WidgetsBindi
   Widget build(BuildContext context) {
     final prefs = _prefs;
     final staff = context.watch<SessionState>().user?.staff ?? false;
+    final admin = context.watch<SessionState>().user?.admin ?? false;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Paramètres')),
@@ -272,7 +273,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> with WidgetsBindi
                       child: Column(
                         children: [
                           for (final e in NotificationPrefs.categories.entries)
-                            if (staff || !e.key.startsWith('staff_'))
+                            if (e.key == 'staff_site' ? admin : (staff || !e.key.startsWith('staff_')))
                               SwitchListTile(
                                 title: Text(e.value.$1),
                                 subtitle: Text(e.value.$2),

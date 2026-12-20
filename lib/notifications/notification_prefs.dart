@@ -4,7 +4,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 class NotificationPrefs {
   NotificationPrefs(this._p);
 
-  static Future<NotificationPrefs> load() async => NotificationPrefs(await SharedPreferences.getInstance());
+  /// Relit le disque à chaque fois : la vérification en arrière-plan tourne
+  /// dans un autre isolate, et sans relecture l'application garderait en
+  /// mémoire des repères périmés, puis réafficherait des alertes déjà vues.
+  static Future<NotificationPrefs> load() async {
+    final prefs = NotificationPrefs(await SharedPreferences.getInstance());
+    await prefs.reload();
+    return prefs;
+  }
+
+  Future<void> reload() => _p.reload();
 
   final SharedPreferences _p;
 
@@ -51,9 +60,27 @@ class NotificationPrefs {
   int get openReports => _p.getInt('notif.open_reports') ?? 0;
   Future<void> setOpenReports(int v) => _p.setInt('notif.open_reports', v);
 
+  /// Clés des alertes déjà affichées, pour ne jamais montrer deux fois la
+  /// même, même si deux vérifications se croisent.
+  static const _shownLimit = 200;
+  List<String> get shown => _p.getStringList('notif.shown') ?? const [];
+
+  /// Ajoute les clés en gardant les plus récentes seulement.
+  Future<void> addShown(Iterable<String> keys) async {
+    final all = [...shown, ...keys];
+    await _p.setStringList('notif.shown', all.length > _shownLimit ? all.sublist(all.length - _shownLimit) : all);
+  }
+
   /// Oublie les repères (changement de compte, déconnexion).
   Future<void> resetMarks() async {
-    for (final k in ['notif.since', 'notif.forum_after', 'notif.conversations', 'notif.pending_torrents', 'notif.open_reports']) {
+    for (final k in [
+      'notif.since',
+      'notif.forum_after',
+      'notif.conversations',
+      'notif.pending_torrents',
+      'notif.open_reports',
+      'notif.shown',
+    ]) {
       await _p.remove(k);
     }
   }

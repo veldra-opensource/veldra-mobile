@@ -10,6 +10,7 @@ import 'package:workmanager/workmanager.dart';
 import '../api/api_client.dart';
 import '../navigation/site_links.dart';
 import 'notification_prefs.dart';
+import 'site_status_checker.dart';
 
 const _task = 'veldra-notifications';
 const _tokenKey = 'veldra_session';
@@ -26,6 +27,8 @@ void notificationDispatcher() {
     } catch (_) {
       // Une vérification ratée n'est pas grave : la suivante rattrapera.
     }
+    // À part : c'est justement quand le site ne répond plus qu'elle compte.
+    await SiteStatusChecker.check();
     return true;
   });
 }
@@ -147,6 +150,12 @@ class NotificationChecker {
     if (kIsWeb || !Platform.isAndroid) return;
     await Workmanager().initialize(notificationDispatcher);
     await Workmanager().cancelByUniqueName(_task);
+  }
+
+  /// Affiche une alerte venue d'ailleurs que du site (le tracker).
+  static Future<void> notify(int id, String title, String body, String channel, {String? link}) async {
+    await _init();
+    await _show(id, title, body, channel, link: link);
   }
 
   /// Une notification de démonstration, depuis les réglages.
@@ -288,6 +297,7 @@ class NotificationChecker {
     'staff': ('Modération', Importance.high),
     'staff_torrents': ('Modération', Importance.high),
     'staff_reports': ('Modération', Importance.high),
+    'staff_site': ('État du site', Importance.max),
   };
 
   static Future<void> _show(int id, String title, String body, String channel, {String? link}) async {

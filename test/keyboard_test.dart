@@ -10,7 +10,14 @@ Widget _screen({required bool inBody}) {
     child: MaterialApp(
       theme: buildTheme(Brightness.dark),
       home: Scaffold(
-        body: inBody ? Column(children: [const Expanded(child: SizedBox()), bar]) : const SizedBox(),
+        body: inBody
+            ? Column(
+                children: [
+                  const Expanded(child: SizedBox()),
+                  bar,
+                ],
+              )
+            : const SizedBox(),
         bottomNavigationBar: inBody ? null : bar,
       ),
     ),

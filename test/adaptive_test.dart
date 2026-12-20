@@ -9,7 +9,10 @@ Widget _pane(Size size, List<DisplayFeature> features) => MediaQuery(
   data: MediaQueryData(size: size, displayFeatures: features),
   child: const Directionality(
     textDirection: TextDirection.ltr,
-    child: TwoPane(first: SizedBox(key: Key('a')), second: SizedBox(key: Key('b'))),
+    child: TwoPane(
+      first: SizedBox(key: Key('a')),
+      second: SizedBox(key: Key('b')),
+    ),
   ),
 );
 
@@ -28,7 +31,11 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       _pane(const Size(900, 800), const [
-        DisplayFeature(bounds: Rect.fromLTWH(440, 0, 20, 800), type: DisplayFeatureType.hinge, state: DisplayFeatureState.postureHalfOpened),
+        DisplayFeature(
+          bounds: Rect.fromLTWH(440, 0, 20, 800),
+          type: DisplayFeatureType.hinge,
+          state: DisplayFeatureState.postureHalfOpened,
+        ),
       ]),
     );
     expect(tester.getSize(find.byKey(const Key('a'))).width, 440);

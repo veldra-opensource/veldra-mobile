@@ -27,6 +27,7 @@ class NotificationPrefs {
     'account': ('Mon compte', 'Points bonus, dons reçus, invitations, rappels du staff.', true),
     'staff_torrents': ('Torrents à valider', 'Pour l’équipe : la file de validation grandit.', true),
     'staff_reports': ('Signalements', 'Pour l’équipe : un nouveau signalement est ouvert.', true),
+    'staff_site': ('Site hors ligne', 'Pour les administrateurs : le tracker ne joint plus le site.', true),
   };
 
   /// Type de notification du site → catégorie de l'application.
@@ -60,6 +61,15 @@ class NotificationPrefs {
   int get openReports => _p.getInt('notif.open_reports') ?? 0;
   Future<void> setOpenReports(int v) => _p.setInt('notif.open_reports', v);
 
+  /// Compte administrateur : retenu sur le téléphone, car quand le site est
+  /// tombé on ne peut plus lui demander le rôle du compte.
+  bool get siteAdmin => _p.getBool('notif.site_admin') ?? false;
+  Future<void> setSiteAdmin(bool v) => _p.setBool('notif.site_admin', v);
+
+  /// Le site était-il déclaré hors ligne au dernier passage ?
+  bool get siteDown => _p.getBool('notif.site_down') ?? false;
+  Future<void> setSiteDown(bool v) => _p.setBool('notif.site_down', v);
+
   /// Clés des alertes déjà affichées, pour ne jamais montrer deux fois la
   /// même, même si deux vérifications se croisent.
   static const _shownLimit = 200;
@@ -80,6 +90,8 @@ class NotificationPrefs {
       'notif.pending_torrents',
       'notif.open_reports',
       'notif.shown',
+      'notif.site_admin',
+      'notif.site_down',
     ]) {
       await _p.remove(k);
     }
